@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>社媒创作日历搭建逻辑说明 · v1.0</title>
+<style>
+  :root{
+    --red:#E60012; --red-dark:#B8000E; --ink:#262626; --sub:#595959; --line:#B8C7D9;
+    --bg:#F6F7F9; --card:#FFFFFF; --tint-red:#FFF4F2; --tint-blue:#F2F7FB; --tint-green:#F3F8F1;
+    --gold:#FFF6E5; --orange:#FFF1E6; --gray:#F5F5F5; --radius:12px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font:14px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
+  header.top{position:sticky;top:0;z-index:50;background:var(--ink);color:#fff;display:flex;align-items:center;gap:16px;padding:12px 22px;flex-wrap:wrap}
+  header.top .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em}
+  header.top .dot{width:10px;height:10px;border-radius:50%;background:var(--red)}
+  header.top .ver{font-size:12px;color:#BDBDBD;font-weight:400}
+  header.top .spacer{flex:1}
+  .btn{border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:8px;padding:7px 14px;font-size:13px;cursor:pointer}
+  .btn:hover{background:rgba(255,255,255,.12)}
+  .btn.primary{background:var(--red);border-color:var(--red)}
+  .btn.primary:hover{background:var(--red-dark)}
+  .wrap{display:grid;grid-template-columns:220px 1fr;gap:22px;max-width:1280px;margin:0 auto;padding:22px}
+  nav.side{position:sticky;top:74px;align-self:start;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+  nav.side a{display:block;text-decoration:none;color:var(--sub);padding:8px 10px;border-radius:8px;font-size:13px;border-left:3px solid transparent}
+  nav.side a:hover{background:var(--gray);color:var(--ink)}
+  nav.side a.active{color:var(--red);border-left-color:var(--red);background:var(--tint-red);font-weight:600}
+  main{min-width:0;display:flex;flex-direction:column;gap:22px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px;scroll-margin-top:74px}
+  .card h2{font-size:18px;margin-bottom:6px;display:flex;align-items:center;gap:10px}
+  .card h2 .no{background:var(--red);color:#fff;border-radius:8px;font-size:13px;padding:2px 10px;font-weight:700}
+  .card h3{font-size:15px;margin:18px 0 10px;color:var(--ink)}
+  .lead{color:var(--sub);margin:6px 0 14px}
+  .notes{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+  .note{border-left:3px solid var(--red);background:var(--tint-red);padding:10px 12px;border-radius:0 8px 8px 0;color:var(--sub);font-size:13px}
+  .note.blue{border-color:#3D7EB8;background:var(--tint-blue)}
+  .note.gold{border-color:#D9A441;background:var(--gold)}
+  .table-scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{border:1px solid var(--line);padding:9px 11px;vertical-align:top;text-align:left}
+  th{background:var(--ink);color:#fff;font-weight:600;white-space:nowrap}
+  tbody tr:nth-child(even){background:#FAFBFC}
+  td .tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:12px}
+  .tag.red{background:var(--tint-red);color:var(--red)}
+  .tag.blue{background:var(--tint-blue);color:#2B6C9E}
+  .tag.green{background:var(--tint-green);color:#3E7D34}
+  .tag.gold{background:var(--gold);color:#8A6210}
+  .tag.gray{background:var(--gray);color:var(--sub)}
+  ol.steps{counter-reset:step;list-style:none;display:flex;flex-direction:column;gap:12px}
+  ol.steps>li{counter-increment:step;display:flex;gap:12px;background:#FAFBFC;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  ol.steps>li::before{content:counter(step);flex:none;width:26px;height:26px;border-radius:50%;background:var(--red);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px}
+  ul.bul{padding-left:18px;display:flex;flex-direction:column;gap:7px;color:var(--sub)}
+  ul.bul li strong{color:var(--ink)}
+  details{border:1px solid var(--line);border-radius:10px;margin:10px 0;background:#fff}
+  summary{cursor:pointer;padding:12px 14px;font-weight:600;list-style:none;display:flex;align-items:center;gap:8px}
+  summary::before{content:"▸";color:var(--red);transition:transform .15s}
+  details[open] summary::before{transform:rotate(90deg)}
+  details .body{padding:0 14px 14px}
+  .redlines{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+  .redline{border:1px solid var(--line);border-left:3px solid var(--red);border-radius:10px;padding:12px}
+  .redline b{display:block;margin-bottom:4px}
+  .checks{list-style:none;display:flex;flex-direction:column;gap:9px}
+  .checks li{display:flex;gap:10px;align-items:flex-start}
+  .checks li::before{content:"☐";color:var(--red);font-size:16px;line-height:1.5}
+  pre.prompt{background:#1F1F1F;color:#E8E8E8;border-radius:12px;padding:18px;font:13px/1.75 Consolas,"Courier New",monospace;overflow-x:auto;white-space:pre-wrap}
+  .prompt-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap}
+  .toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 18px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:99}
+  .toast.show{opacity:1}
+  footer{color:var(--sub);font-size:12px;text-align:center;padding:24px}
+  @media (max-width:880px){
+    .wrap{grid-template-columns:1fr;padding:14px}
+    nav.side{position:static;display:flex;gap:6px;overflow-x:auto;padding:10px}
+    nav.side a{white-space:nowrap;border-left:none}
+    nav.side a.active{border-left:none}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand"><span class="dot"></span>社媒创作日历搭建逻辑说明 <span class="ver">v1.0 · 可交接 GPT 复现</span></div>
+  <div class="spacer"></div>
+  <button class="btn" onclick="copyMarkdown()">复制 Markdown 全文</button>
+  <button class="btn primary" onclick="scrollToPrompt()">取用提示词骨架</button>
+</header>
+
+<div class="wrap">
+  <nav class="side" id="sideNav">
+    <a href="#s1">1 · 一句话目标</a>
+    <a href="#s2">2 · 输入材料</a>
+    <a href="#s3">3 · 输出物结构</a>
+    <a href="#s4">4 · 搭建顺序</a>
+    <a href="#s5">5 · 固定规则库</a>
+    <a href="#s6">6 · 判定与呈现口径</a>
+    <a href="#s7">7 · 红线</a>
+    <a href="#s8">8 · 验收清单</a>
+    <a href="#s9">9 · GPT 提示词骨架</a>
+  </nav>
+
+  <main>
+    <section class="card" id="s0">
+      <h2><span class="no">说明</span>这份稿是干什么的</h2>
+      <div class="notes">
+        <div class="note">把「怎么搭一份多平台社媒内容日历」的规则从对话里抽出来，写成不依赖上下文也能看懂的说明书。换市场、换周期时，替换输入材料，按本说明重复生成即可。</div>
+        <div class="note blue">文中的周次编号、日期、IP 名、战役名均为 <strong>2027 年 1–9 月埃及市场示例</strong>，复现时按新输入替换。</div>
+        <div class="note gold">交给第三方模型前，先把真实客户、价格、合同、账号信息脱敏；本说明只保留排产规则。</div>
+      </div>
+    </section>
+
+    <section class="card" id="s1">
+      <h2><span class="no">1</span>一句话目标</h2>
+      <p class="lead">为零售品牌的一个市场，按周、按天生成多平台社媒排产表：每周发什么主题、推哪条商品线、上哪个 IP、大促周怎么接；再落到每天发哪个平台、什么形式、什么主题。产出的是<strong>排产框架</strong>，不是选题清单，也不是最终文案。</p>
+    </section>
+
+    <section class="card" id="s2">
+      <h2><span class="no">2</span>输入材料</h2>
+      <p class="lead">缺哪项先标「待确认」，不许编。</p>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>输入</th><th>说明</th><th>缺省处理</th></tr></thead>
+        <tbody>
+          <tr><td>年度要事计划</td><td>按月列出：营销战役、商品主推、新品上新、促销活动、社媒主题、橱窗、展桌</td><td>无安排的月份留空</td></tr>
+          <tr><td>本地节点表</td><td>官方假期、宗教节日、传统节日、校历节点、本地周末口径</td><td>宗教节日先按天文推算，标注「待官方公布」，不写死日期</td></tr>
+          <tr><td>平台清单</td><td>本次要覆盖的社交平台及各自特性</td><td>未列平台不排期</td></tr>
+          <tr><td>在库商品线 / IP 上新表</td><td>当期实际可推的品类、联名 IP、上新时间</td><td>未提供就留占位「待总部上新表」，不替总部编产品</td></tr>
+          <tr><td>拍摄与授权约束</td><td>场地、肖像同意、IP 授权范围、可出镜人群</td><td>约束缺失的素材类型先不排</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <section class="card" id="s3">
+      <h2><span class="no">3</span>输出物结构</h2>
+      <p class="lead">一个工作簿，10 张表。</p>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>表</th><th>作用</th><th>关键字段</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag gray">00</span> 说明与口径</td><td>用途、覆盖平台、周期、时间基准、支柱定义、来源、红线、版本</td><td>条目 / 说明</td></tr>
+          <tr><td><span class="tag gray">01</span> 内容支柱与节奏</td><td>支柱定义、平台节奏、星期轮转规则</td><td>支柱、定义、形式、适用周、主指标；平台、条数、发布日、时段、形式</td></tr>
+          <tr><td><span class="tag gray">02</span> 年度计划映射</td><td>年度要事按月份落位，一眼看清每月主推</td><td>类目、1–12 月各列</td></tr>
+          <tr><td><span class="tag gray">03</span> 周度创作日历</td><td>周框架，每周一行</td><td>周次、日期区间、阶段主题、本地节点/依据、战役归属、IG、FB、TikTok、主推品类、IP/新品、促销钩子、内容方向要点、待确认、上新推广动作</td></tr>
+          <tr><td><span class="tag gray">03b</span> 逐日发布排期</td><td>把周框架展开到周一到周日</td><td>周次、日期、星期、战役/阶段、内容支柱、平台、形式、内容主题要点、关联上新/节点、素材批次</td></tr>
+          <tr><td><span class="tag gray">04</span> 节点与依据</td><td>每个节点的来源、影响、确认状态</td><td>日期、节点、类型、依据/来源、对内容的影响、确认状态</td></tr>
+          <tr><td><span class="tag gray">05</span> 双语文案库</td><td>可复用的三语文案草案</td><td>场景、中文、English、العربية、使用位置、复核状态</td></tr>
+          <tr><td><span class="tag gray">06</span> 素材批次清单</td><td>按批次集中拍摄，不按天拍</td><td>批次、拍摄/交付日、内容包、需拍素材、道具/场地、出片数量、对应排期、负责人、状态</td></tr>
+          <tr><td><span class="tag gray">07</span> 月度复盘模板</td><td>月底回看数据、调下月权重</td><td>平台指标、支柱表现、四个必答问题</td></tr>
+          <tr><td><span class="tag gray">08</span> 新品上新推广计划</td><td>逐周排上新阶段动作</td><td>周次、上新阶段、产品/IP、本周推广动作、平台分工、素材要求、授权/合规备注、状态</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <section class="card" id="s4">
+      <h2><span class="no">4</span>搭建顺序（六步）</h2>
+      <ol class="steps">
+        <li><div><strong>周期切周</strong>：从起止日期按自然周切段；首周、末周不足整周的，只排实际天数，不补空日子。</div></li>
+        <li><div><strong>节点入库</strong>：每个节点登记日期、名称、类型、来源、对内容的影响、确认状态。来源写清查自哪里；推算的写「推算」；未公布的写「待确认」。</div></li>
+        <li><div><strong>战役归属</strong>：把每个周段挂到战役段（预热 / 主场 / 收尾）；挂不上的标「常态衔接」。</div></li>
+        <li><div><strong>周框架（03 表）</strong>：每周一行，填主题、节点、战役、三平台安排、品类、IP、钩子、方向要点、待确认项、上新动作摘要。</div></li>
+        <li><div><strong>逐日排期（03b 表）</strong>：按第 5 节轮转规则，把每周展开到周一到周日；不足周只排实际天数。</div></li>
+        <li><div><strong>配套表</strong>：上新计划（08）、双语文案（05）、素材批次（06）、复盘模板（07）、口径说明（00）、年度映射（02）同步落地。</div></li>
+      </ol>
+    </section>
+
+    <section class="card" id="s5">
+      <h2><span class="no">5</span>固定规则库</h2>
+
+      <h3>5.1 内容支柱（3 条常态轮转 + 1 条促销专用）</h3>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>支柱</th><th>定义（内容类型，不是话题）</th><th>典型形式</th><th>受众期待</th><th>适用周</th><th>判定主指标</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag blue">产品展示</span></td><td>以物为主：新到、联名、单品卖点、开箱、平铺</td><td>轮播 4–6 图、单品特写、15s 开箱</td><td>看到实物细节与适用人群，判断合不合用</td><td>全周</td><td>收藏 + 主页点击</td></tr>
+          <tr><td><span class="tag green">教程/场景</span></td><td>以用为主：怎么用、怎么搭、怎么送、怎么收</td><td>Reel 40–60s、分步轮播、清单卡</td><td>拿走一个能立刻照做的方案</td><td>全周</td><td>收藏 + 完播率</td></tr>
+          <tr><td><span class="tag gold">门店与人</span></td><td>以人为主：店员、顾客、探店、街头、打卡点</td><td>Reel 25–35s、街头采访、UGC 转发</td><td>看到真店、真人、真反馈，建立信任</td><td>全周</td><td>分享 + 评论</td></tr>
+          <tr><td><span class="tag red">促销活动</span></td><td>以组合和清货为主：大促清单、凑单组合、门店指引</td><td>图文清单、Reel 快剪、链接帖</td><td>知道大促有什么、怎么凑、门店在哪</td><td>仅大促周</td><td>链接点击 + 成交单量</td></tr>
+        </tbody>
+      </table>
+      </div>
+
+      <h3>5.2 平台节奏（常态周，不含大促加更）</h3>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>平台</th><th>每周条数</th><th>固定发布日</th><th>建议时段（开罗）</th><th>主力形式</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>Instagram</td><td>4–5</td><td>周二 / 周四 / 周六 / 周日</td><td>13:00–15:00、20:00–22:30</td><td>Reel + 轮播 + Stories</td><td>主阵地：品牌调性与新品首发；Stories 每日不占排期位，跟当天帖走</td></tr>
+          <tr><td>Facebook</td><td>4</td><td>周三 / 周五 / 周六 / 周日</td><td>12:00–14:00、21:00 后</td><td>图文 + 门店信息</td><td>本地触达：同一素材换更直白文案，带门店与营业时间，不重拍</td></tr>
+          <tr><td>TikTok</td><td>3</td><td>周二 / 周四 / 周日</td><td>18:00–23:00</td><td>竖屏 15–30s</td><td>种草拉新：开箱、街头、快剪；不放大段文字，靠画面和字幕</td></tr>
+        </tbody>
+      </table>
+      </div>
+
+      <h3>5.3 星期轮转（常态周）</h3>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>星期</th><th>支柱</th><th>平台分配</th><th>为什么放这天</th></tr></thead>
+        <tbody>
+          <tr><td>周一</td><td><span class="tag gray">内部备料</span> 不对外发布</td><td>—</td><td>素材整理、脚本与门店排期核对、次日帖定稿</td></tr>
+          <tr><td>周二</td><td><span class="tag green">教程·场景</span></td><td>IG Reel/轮播 + TikTok 教程</td><td>一周开头给「可照做」的内容，收藏率最高</td></tr>
+          <tr><td>周三</td><td><span class="tag blue">产品展示</span></td><td>FB 图文（复用周二/周四素材）</td><td>FB 用图文讲清用途与门店</td></tr>
+          <tr><td>周四</td><td><span class="tag blue">产品展示</span></td><td>IG 轮播 + TikTok 开箱</td><td>新品/联名在周四上，接周末到店</td></tr>
+          <tr><td>周五</td><td><span class="tag gold">门店与人</span></td><td>FB 图文（复用周六素材）</td><td>本地家庭日，真人真店内容更受欢迎</td></tr>
+          <tr><td>周六</td><td><span class="tag gold">门店与人</span></td><td>IG Reel/Stories + FB 图文</td><td>周末到店高峰，真人真店最能带客</td></tr>
+          <tr><td>周日</td><td><span class="tag green">教程/场景</span></td><td>IG Reel + TikTok + FB 教程</td><td>周日晚做本周收口与下周预告</td></tr>
+        </tbody>
+      </table>
+      </div>
+
+      <details open>
+        <summary>5.4 特殊周分支</summary>
+        <div class="body">
+          <p><strong>大促周</strong>（由年度计划「促销活动」行圈定；示例：冬季大促周、夏季大促周）：</p>
+          <ul class="bul">
+            <li>周三：切「促销活动」支柱，FB 发大促清单图文 + 门店指引。</li>
+            <li>周六：切「促销活动」支柱，IG Reel/Stories + FB 发快剪 + 图文。</li>
+            <li>周二：教程改凑单搭配；周四：大促主推单品特写；周五：家庭日真人真店；周日：收口预告。</li>
+            <li>周一仍为内部备料，先核对大促机制（价格/券未确认不对外）。</li>
+          </ul>
+          <p style="margin-top:12px"><strong>节日轻量周</strong>（纯节日问候、不堆促销的周）：周三、周五改为「节日问候 + 营业时间」，其余按常态轮转。</p>
+          <p style="margin-top:8px"><strong>上新周</strong>：周四主题按上新阶段替换——预热周发局部特写 + 预告；首发周发揭幕 + 开箱；延续周把新品穿插进场景内容，不单独占档。</p>
+        </div>
+      </details>
+
+      <h3>5.5 上新三阶段动作模板</h3>
+      <div class="table-scroll">
+      <table>
+        <thead><tr><th>阶段</th><th>推广动作</th><th>平台分工</th><th>素材要求</th><th>合规备注</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag gold">预热</span></td><td>悬念预热：角色局部/配色特写 Stories 投票；上新清单预告；门店陈列位预埋；不泄露未发布造型</td><td>IG Stories + 轮播预告；FB 清单预告；TikTok 局部特写</td><td>总部授权图、配色卡、陈列位照片；主视觉待定稿</td><td>IP 素材须总部授权；造型/配色/表情不自改</td></tr>
+          <tr><td><span class="tag red">首发揭幕</span></td><td>周四上新揭幕：开箱 Reel + 单品轮播 + 到店打卡指引；首发组合（价格待确认后上）</td><td>IG 轮播 + Reel 首发；TikTok 开箱；FB 图文 + 门店指引</td><td>授权主视觉、开箱镜头、价签/组合图（价格未确认先留白）</td><td>出镜肖像同意；阿语本地复核；价格/券未确认不上线</td></tr>
+          <tr><td><span class="tag green">延续种草</span></td><td>稳定种草：场景搭配、UGC 返图转发、使用教程；不单独占档，穿插进品类内容</td><td>IG Reel/UGC；TikTok 场景；FB 清单复用</td><td>首周素材二次剪辑 + 顾客返图（需肖像同意）</td><td>复用素材沿用原授权范围</td></tr>
+          <tr><td><span class="tag gray">无上新</span></td><td>按常态品类轮转；新品 SKU 到仓后回填产品名与阶段</td><td>按逐日排期</td><td>—</td><td>状态标「待总部上新表」</td></tr>
+        </tbody>
+      </table>
+      </div>
+
+      <details>
+        <summary>5.6 素材批次映射</summary>
+        <div class="body">
+          <ul class="bul">
+            <li>一批素材覆盖 1–2 周排期；拍摄日固定，出片后统一入库，再分发到三个平台，不按天重拍。</li>
+            <li>批次编号与周段对应（示例 10 批）：B01→W1–W3；B02→W4–W6；B03→W7–W10；B04→W11–W13；B05→W14–W17；B06→W18–W21；B07→W22–W26；B08→W27–W31；B09→W32–W36；B10→W37–W40。</li>
+            <li>每批登记：内容包、需拍素材、道具/场地、出片数量、对应周段、负责人（未指派留空）、状态。</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="card" id="s6">
+      <h2><span class="no">6</span>判定与呈现口径</h2>
+      <ul class="bul">
+        <li><strong>节点状态三态</strong>：已查到 / 推算待官方 / 待确认。宗教节日按天文推算，但须待官方观月与年度表公布后核对；确认前不在表内写死日期。</li>
+        <li><strong>语义底色（便于一眼分区）</strong>：战役周段——斋月类<span class="tag red">浅红</span>、清凉出行类<span class="tag blue">浅蓝</span>、开学季类<span class="tag green">浅绿</span>，常态白底；IP/新品列<span class="tag gold">浅金</span>；促销钩子列浅红底 + 红字；待复核/待确认<span class="tag" style="background:var(--orange);color:#B26A00">浅橙</span>；周一备料格灰底。</li>
+        <li><strong>双语文案</strong>：英文列浅灰、阿语列浅粉；阿语列右对齐（RTL）。</li>
+        <li><strong>文案三语</strong>：中文 / English / 埃及阿语；阿语为可发布草案，状态列标「待本地复核」；SKU、品牌名、编码、日期、金额、单位保留原文，不擅自换算。</li>
+      </ul>
+    </section>
+
+    <section class="card" id="s7">
+      <h2><span class="no">7</span>红线（不许突破）</h2>
+      <div class="redlines">
+        <div class="redline"><b>1 · 价格类</b>折扣、券、赠品、限量、价格未确认前不上线；促销钩子只写场景与组合，价格字段留空。</div>
+        <div class="redline"><b>2 · IP 授权</b>联名素材必须用总部授权图，不用网络图；角色造型、配色、表情不自改。</div>
+        <div class="redline"><b>3 · 肖像</b>顾客、员工出镜必须有肖像同意；UGC 返图沿用原授权范围。</div>
+        <div class="redline"><b>4 · 阿语复核</b>阿语文案发布前须经本地阿语复核，不过审不发。</div>
+        <div class="redline"><b>5 · 政治节日</b>相关假期只发营业时间与家庭出行内容，不做任何政治表达。</div>
+        <div class="redline"><b>6 · 斋月（若当地有斋月）</b>不出现饮酒、穿着暴露、男女亲密镜头，家庭与儿童场景优先；白天少发促销，实用家居/备餐内容为主，高峰放 iftar 后；促销用语走「为家人准备」「iftar 桌子」等场景词，不用「限时抢」高压话术。</div>
+        <div class="redline"><b>7 · 未知不编</b>负责人姓名、开学日期、门店营业时间、上新 SKU 未确认一律标「待确认/待指派」，不补成事实。</div>
+        <div class="redline"><b>8 · 原件只读</b>原始订单、清单、模板只读；派生内容另存文件，不改原件。</div>
+      </div>
+    </section>
+
+    <section class="card" id="s8">
+      <h2><span class="no">8</span>验收清单（交付前逐条自查）</h2>
+      <ul class="checks">
+        <li>周段日期连续、无重叠；首末不足周天数正确。</li>
+        <li>每天的支柱、平台、形式符合 5.3 轮转；大促周、节日轻量周、上新周分支已生效。</li>
+        <li>上新阶段与年度计划一致；未给产品的周留占位，没有编产品名。</li>
+        <li>所有待确认项在状态列/待确认列可见，没有写成已定事实。</li>
+        <li>文案三语齐全，阿语列标了复核状态。</li>
+        <li>复盘指标按平台分开，不把多个平台合并成一句「线上不错」。</li>
+        <li>红线 8 条逐条核对：无未确认价格、无未授权 IP 素材、无未同意肖像、无未复核阿语、无政治表达。</li>
+      </ul>
+    </section>
+
+    <section class="card" id="s9">
+      <h2><span class="no">9</span>给 GPT 的复现提示词骨架</h2>
+      <div class="prompt-bar">
+        <span class="lead" style="margin:0">复制下方文本，替换【市场】【起止周期】后即可使用。</span>
+        <button class="btn primary" onclick="copyPrompt()">复制提示词</button>
+      </div>
+      <pre class="prompt" id="promptText">你是零售品牌市场排期助手。请按以下规则为【市场】【起止周期】生成一份社媒内容日历。
+
+【输入】
+- 年度计划：营销战役 / 商品主推 / 新品上新 / 促销活动，按月列出；无安排的月份留空。
+- 本地节点表：官方假期、宗教节日、传统节日、校历、本地周末口径；注明来源与确认状态。
+- 平台清单：本次覆盖的社交平台。
+- 在库商品线与 IP 上新表；未提供的部分留占位「待总部上新表」，不要编产品。
+
+【规则】
+- 内容支柱：产品展示 / 教程·场景 / 门店与人常态轮转；促销活动仅大促周启用（见 5.1）。
+- 平台节奏与星期轮转：按 5.2、5.3；周一内部备料不对外发布。
+- 特殊周：大促周周三、周六切促销支柱；节日轻量周周三、周五改节日问候+营业时间；上新周周四按预热/首发/延续三阶段替换主题（见 5.4、5.5）。
+- 素材按批次集中拍摄，一批覆盖 1–2 周（见 5.6）。
+
+【红线】
+- 价格/折扣/券/赠品/限量未确认不上线，只写场景组合。
+- IP 素材须授权，造型配色表情不自改；出镜须肖像同意；阿语发布前本地复核。
+- 政治节日只发营业时间与家庭出行；宗教节日时段与场景遵守本地习俗。
+- 未知日期、负责人、SKU 标待确认，不许补成事实。
+
+【输出】
+按 3 节的 10 张表结构产出：00 口径、01 支柱节奏、02 年度映射、03 周框架、03b 逐日排期、04 节点依据、05 双语文案、06 素材批次、07 复盘模板、08 上新计划。每个待确认项单列状态。</pre>
+    </section>
+  </main>
+</div>
+
+<footer>版本 v1.0 · 依据《MINISO埃及_社媒创作日历_2027年1-9月_v1.0.xlsx》及其构建脚本反推整理；规则与口径以本说明为准，示例数据替换为新项目输入后复现。</footer>
+
+<div class="toast" id="toast">已复制到剪贴板</div>
+
+<script type="text/markdown" id="mdSource"># 社媒创作日历搭建逻辑说明（可交接给 GPT 复现）
+
+> 用途：把「怎么搭一份多平台社媒内容日历」的规则从对话里抽出来，写成不依赖上下文也能看懂的说明书。换市场、换周期时，替换输入材料，按本说明重复生成即可。
+> 文中的周次编号、日期、IP 名、战役名均为 2027 年 1–9 月埃及市场示例，复现时按新输入替换。
+> 提示：若交给第三方模型，先把真实客户、价格、合同、账号信息脱敏；本说明只保留排产规则。
+
+## 1. 一句话目标
+为零售品牌的一个市场，按周、按天生成多平台社媒排产表：每周发什么主题、推哪条商品线、上哪个 IP、大促周怎么接；再落到每天发哪个平台、什么形式、什么主题。产出的是排产框架，不是选题清单，也不是最终文案。
+
+## 2. 输入材料（缺哪项先标「待确认」，不许编）
+| 输入 | 说明 | 缺省处理 |
+| --- | --- | --- |
+| 年度要事计划 | 按月列出：营销战役、商品主推、新品上新、促销活动、社媒主题、橱窗、展桌 | 无安排的月份留空 |
+| 本地节点表 | 官方假期、宗教节日、传统节日、校历节点、本地周末口径 | 宗教节日先按天文推算，标注「待官方公布」，不写死日期 |
+| 平台清单 | 本次要覆盖的社交平台及各自特性 | 未列平台不排期 |
+| 在库商品线 / IP 上新表 | 当期实际可推的品类、联名 IP、上新时间 | 未提供就留占位「待总部上新表」，不替总部编产品 |
+| 拍摄与授权约束 | 场地、肖像同意、IP 授权范围、可出镜人群 | 约束缺失的素材类型先不排 |
+
+## 3. 输出物结构（一个工作簿，10 张表）
+见网页 3 节：00 说明与口径、01 内容支柱与节奏、02 年度计划映射、03 周度创作日历、03b 逐日发布排期、04 节点与依据、05 双语文案库、06 素材批次清单、07 月度复盘模板、08 新品上新推广计划。
+
+## 4. 搭建顺序（六步）
+1. 周期切周：从起止日期按自然周切段；首周、末周不足整周的，只排实际天数，不补空日子。
+2. 节点入库：每个节点登记日期、名称、类型、来源、对内容的影响、确认状态。
+3. 战役归属：把每个周段挂到战役段（预热 / 主场 / 收尾）；挂不上的标「常态衔接」。
+4. 周框架（03 表）：每周一行，填主题、节点、战役、三平台安排、品类、IP、钩子、方向要点、待确认项、上新动作摘要。
+5. 逐日排期（03b 表）：按第 5 节轮转规则，把每周展开到周一到周日；不足周只排实际天数。
+6. 配套表：上新计划（08）、双语文案（05）、素材批次（06）、复盘模板（07）、口径说明（00）、年度映射（02）同步落地。
+
+## 5. 固定规则库
+### 5.1 内容支柱
+产品展示 / 教程·场景 / 门店与人常态轮转；促销活动仅大促周启用。主指标：收藏+主页点击、收藏+完播率、分享+评论、链接点击+成交单量。
+### 5.2 平台节奏（常态周）
+Instagram 4–5 条（周二/周四/周六/周日）；Facebook 4 条（周三/周五/周六/周日）；TikTok 3 条（周二/周四/周日）。
+### 5.3 星期轮转
+周一内部备料不对外；周二教程·场景；周三产品展示 FB；周四产品展示 IG+TikTok；周五门店与人 FB；周六门店与人 IG+FB；周日教程·场景收口预告。
+### 5.4 特殊周分支
+大促周：周三、周六切促销支柱；节日轻量周：周三、周五改节日问候+营业时间；上新周：周四按预热/首发/延续替换主题。
+### 5.5 上新三阶段
+预热（悬念特写+预告+陈列预埋）→ 首发揭幕（周四开箱 Reel+轮播+到店指引）→ 延续种草（场景搭配+UGC 返图）；无上新留「待总部上新表」。
+### 5.6 素材批次
+一批覆盖 1–2 周，集中拍摄后统一入库分发；B01→W1–W3 … B10→W37–W40。
+
+## 6. 判定与呈现口径
+节点三态：已查到 / 推算待官方 / 待确认。底色：斋月浅红、清凉浅蓝、开学浅绿、IP 浅金、促销浅红+红字、待复核浅橙、周一灰底。文案三语：中文/English/埃及阿语，阿语发布前本地复核，编码日期金额单位保留原文。
+
+## 7. 红线（不许突破）
+1. 价格类：折扣、券、赠品、限量、价格未确认前不上线，只写场景组合。
+2. IP 授权：必须总部授权图，造型/配色/表情不自改。
+3. 肖像：出镜须肖像同意，UGC 沿用原授权范围。
+4. 阿语复核：不过审不发。
+5. 政治节日：只发营业时间与家庭出行，不做政治表达。
+6. 斋月：不露、时段后移 iftar 后、场景化话术，不用高压促销。
+7. 未知不编：负责人、日期、SKU 未确认标待确认。
+8. 原件只读：派生内容另存，不改原件。
+
+## 8. 验收清单
+周段连续无重叠；轮转与分支生效；上新阶段一致且不编产品；待确认项可见；三语齐全标复核；复盘分平台；红线逐条核对。
+
+## 9. 给 GPT 的复现提示词骨架
+见网页 9 节提示词块，可一键复制。</script>
+
+<script>
+  function toast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},1800)}
+  function copyText(text,msg){
+    function fallback(){var ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(ta);toast(msg)}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){toast(msg)}).catch(fallback)}else{fallback()}
+  }
+  function copyPrompt(){copyText(document.getElementById('promptText').textContent,'提示词已复制')}
+  function copyMarkdown(){copyText(document.getElementById('mdSource').textContent,'Markdown 全文已复制')}
+  function scrollToPrompt(){document.getElementById('s9').scrollIntoView({behavior:'smooth'})}
+  var links=[].slice.call(document.querySelectorAll('nav.side a'));
+  var secs=links.map(function(a){return document.querySelector(a.getAttribute('href'))});
+  function onScroll(){
+    var y=window.scrollY+90,idx=0;
+    secs.forEach(function(s,i){if(s&&s.offsetTop<=y)idx=i});
+    links.forEach(function(a,i){a.classList.toggle('active',i===idx)});
+  }
+  window.addEventListener('scroll',onScroll);onScroll();
+</script>
+</body>
+</html>
